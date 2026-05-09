@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --primary: #e94560;
+    --rest: #0f3460;
+    --rest-accent: #53d397;
+    --text: #eee;
+    --muted: #999;
+    --ring-bg: #2a2a4a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+  }
+
+  .container {
+    display: flex;
+    gap: 32px;
+    max-width: 900px;
+    width: 100%;
+    padding: 24px;
+    align-items: flex-start;
+  }
+
+  /* Timer section */
+  .timer-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    min-width: 340px;
+  }
+
+  .phase-label {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+  .phase-label.focus { color: var(--primary); }
+  .phase-label.rest { color: var(--rest-accent); }
+
+  .ring-container {
+    position: relative;
+    width: 300px;
+    height: 300px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-container svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  }
+  .ring-progress.rest { stroke: var(--rest-accent); }
+
+  .timer-display {
+    font-size: 64px;
+    font-weight: 200;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 50px;
+    padding: 12px 32px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-start {
+    background: var(--primary);
+    color: #fff;
+    min-width: 120px;
+  }
+  .btn-start:hover { filter: brightness(1.15); }
+
+  .btn-skip {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--muted);
+  }
+  .btn-skip:hover { color: var(--text); border-color: var(--text); }
+
+  .pomodoro-dots {
+    display: flex;
+    gap: 8px;
+  }
+  .pomodoro-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--ring-bg);
+    transition: background 0.3s;
+  }
+  .pomodoro-dot.done { background: var(--primary); }
+
+  /* Settings */
+  .settings-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .settings-row input {
+    width: 48px;
+    background: var(--card);
+    border: 1px solid var(--ring-bg);
+    color: var(--text);
+    padding: 4px 8px;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 13px;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    flex-shrink: 0;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 20px;
+  }
+
+  .card h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* Tasks */
+  .task-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .task-input-row input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--ring-bg);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .task-input-row button {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .task-list { list-style: none; }
+  .task-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--ring-bg);
+    font-size: 13px;
+    gap: 8px;
+  }
+  .task-item:last-child { border-bottom: none; }
+
+  .task-name { flex: 1; cursor: pointer; transition: color 0.2s; }
+  .task-name:hover { color: #fff; }
+  .task-name.active { color: var(--rest-accent); font-weight: 600; }
+
+  .task-count {
+    background: var(--ring-bg);
+    border-radius: 12px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+
+  .task-del {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+  }
+  .task-del:hover { color: var(--primary); }
+
+  .empty-hint {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  /* Stats */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .stat-item { text-align: center; }
+  .stat-value { font-size: 28px; font-weight: 600; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .history-list { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .history-row { display: flex; justify-content: space-between; padding: 2px 0; }
+
+  @media (max-width: 720px) {
+    .container { flex-direction: column; align-items: center; }
+    .sidebar { width: 100%; max-width: 340px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Timer Section -->
+  <div class="timer-section">
+    <div class="phase-label focus" id="phaseLabel">专注</div>
+
+    <div class="ring-container">
+      <svg viewBox="0 0 300 300">
+        <circle class="ring-bg" cx="150" cy="150" r="136"/>
+        <circle class="ring-progress" id="ring" cx="150" cy="150" r="136"
+          stroke-dasharray="854.5" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-display" id="timerDisplay">25:00</div>
+    </div>
+
+    <div class="pomodoro-dots" id="pomodoroDots"></div>
+
+    <div class="controls">
+      <button class="btn btn-start" id="btnStart" onclick="toggleTimer()">开始</button>
+      <button class="btn btn-skip" onclick="skipPhase()">跳过</button>
+    </div>
+
+    <div class="settings-row">
+      专注 <input type="number" id="focusMinutes" value="25" min="1" max="90" onchange="updateSettings()"> 分钟
+      &nbsp;|&nbsp;
+      休息 <input type="number" id="restMinutes" value="5" min="1" max="30" onchange="updateSettings()"> 分钟
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <!-- Tasks -->
+    <div class="card">
+      <h3>任务列表</h3>
+      <div class="task-input-row">
+        <input type="text" id="taskInput" placeholder="添加任务..." onkeydown="if(event.key==='Enter')addTask()">
+        <button onclick="addTask()">+</button>
+      </div>
+      <ul class="task-list" id="taskList"></ul>
+      <div class="empty-hint" id="emptyHint">暂无任务，添加一个吧</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card">
+      <h3>统计</h3>
+      <div class="stat-grid">
+        <div class="stat-item">
+          <div class="stat-value" id="statToday">0</div>
+          <div class="stat-label">今日番茄</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="statWeek">0</div>
+          <div class="stat-label">本周番茄</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-label">总计</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value" id="statStreak">0</div>
+          <div class="stat-label">连续天数</div>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Audio =====
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+}
+
+function playBeep(freq, duration, type = 'sine') {
+  ensureAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playFocusEnd() {
+  const notes = [523, 659, 784, 1047]; // C5 E5 G5 C6
+  notes.forEach((f, i) => setTimeout(() => playBeep(f, 0.3), i * 150));
+}
+
+function playRestEnd() {
+  const notes = [784, 659, 523]; // G5 E5 C5
+  notes.forEach((f, i) => setTimeout(() => playBeep(f, 0.25), i * 120));
+}
+
+// ===== Notifications =====
+function notify(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍅</text></svg>' });
+  }
+}
+
+function requestNotification() {
+  if (Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+// ===== State =====
+const CIRCUMFERENCE = 2 * Math.PI * 136; // ~854.5
+let focusMinutes = 25;
+let restMinutes = 5;
+let timeLeft = focusMinutes * 60;
+let totalTime = focusMinutes * 60;
+let isFocus = true;
+let isRunning = false;
+let timerInterval = null;
+let sessionsDone = 0; // pomodoros in current focus block (for dots)
+
+// ===== DOM refs =====
+const ring = document.getElementById('ring');
+const timerDisplay = document.getElementById('timerDisplay');
+const phaseLabel = document.getElementById('phaseLabel');
+const btnStart = document.getElementById('btnStart');
+const pomodoroDots = document.getElementById('pomodoroDots');
+
+ring.style.strokeDasharray = CIRCUMFERENCE;
+ring.style.strokeDashoffset = '0';
+
+// ===== Timer =====
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+
+function updateDisplay() {
+  timerDisplay.textContent = formatTime(timeLeft);
+  const fraction = timeLeft / totalTime;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - fraction);
+}
+
+function updatePhaseUI() {
+  if (isFocus) {
+    phaseLabel.textContent = '专注';
+    phaseLabel.className = 'phase-label focus';
+    ring.classList.remove('rest');
+    btnStart.style.background = 'var(--primary)';
+    document.title = '🍅 ' + formatTime(timeLeft) + ' - 专注';
+  } else {
+    phaseLabel.textContent = '休息';
+    phaseLabel.className = 'phase-label rest';
+    ring.classList.add('rest');
+    btnStart.style.background = 'var(--rest-accent)';
+    document.title = '☕ ' + formatTime(timeLeft) + ' - 休息';
+  }
+}
+
+function resetPhase() {
+  if (isFocus) {
+    timeLeft = focusMinutes * 60;
+    totalTime = focusMinutes * 60;
+  } else {
+    timeLeft = restMinutes * 60;
+    totalTime = restMinutes * 60;
+  }
+  updateDisplay();
+  updatePhaseUI();
+}
+
+function startTimer() {
+  isRunning = true;
+  btnStart.textContent = '暂停';
+  document.addEventListener('click', ensureAudio, { once: true });
+
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateDisplay();
+    updatePhaseUI();
+
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      completePhase();
+    }
+  }, 1000);
+}
+
+function pauseTimer() {
+  isRunning = false;
+  btnStart.textContent = '开始';
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function toggleTimer() {
+  requestNotification();
+  if (isRunning) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function completePhase() {
+  isRunning = false;
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  if (isFocus) {
+    playFocusEnd();
+    notify('番茄完成！', '专注时间结束，休息一下吧 🍅');
+    recordPomodoro();
+    sessionsDone++;
+    updateDots();
+    isFocus = false;
+  } else {
+    playRestEnd();
+    notify('休息结束', '准备好开始下一个番茄了吗？☕');
+    isFocus = true;
+    sessionsDone = 0;
+    updateDots();
+  }
+
+  resetPhase();
+  btnStart.textContent = '开始';
+  updateStats();
+}
+
+function skipPhase() {
+  if (isRunning) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    isRunning = false;
+  }
+  // Don't record pomodoro on skip
+  isFocus = !isFocus;
+  if (!isFocus) sessionsDone = 0;
+  resetPhase();
+  btnStart.textContent = '开始';
+  updateDots();
+  updateStats();
+}
+
+function updateSettings() {
+  focusMinutes = parseInt(document.getElementById('focusMinutes').value) || 25;
+  restMinutes = parseInt(document.getElementById('restMinutes').value) || 5;
+  if (!isRunning) resetPhase();
+}
+
+// ===== Dots =====
+function updateDots() {
+  const maxDots = 4;
+  pomodoroDots.innerHTML = '';
+  for (let i = 0; i < maxDots; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'pomodoro-dot' + (i < sessionsDone ? ' done' : '');
+    pomodoroDots.appendChild(dot);
+  }
+}
+
+// ===== Storage keys =====
+const STORAGE_TASKS = 'pomodoro_tasks';
+const STORAGE_HISTORY = 'pomodoro_history';
+const STORAGE_ACTIVE_TASK = 'pomodoro_active_task';
+
+// ===== Tasks =====
+let tasks = [];
+let activeTaskId = null;
+
+function loadTasks() {
+  try {
+    tasks = JSON.parse(localStorage.getItem(STORAGE_TASKS)) || [];
+    activeTaskId = JSON.parse(localStorage.getItem(STORAGE_ACTIVE_TASK));
+  } catch { tasks = []; activeTaskId = null; }
+  renderTasks();
+}
+
+function saveTasks() {
+  localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
+  localStorage.setItem(STORAGE_ACTIVE_TASK, JSON.stringify(activeTaskId));
+}
+
+function addTask() {
+  const input = document.getElementById('taskInput');
+  const name = input.value.trim();
+  if (!name) return;
+  tasks.push({ id: Date.now(), name, pomodoros: 0 });
+  input.value = '';
+  saveTasks();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  if (activeTaskId === id) activeTaskId = null;
+  saveTasks();
+  renderTasks();
+}
+
+function selectTask(id) {
+  activeTaskId = activeTaskId === id ? null : id;
+  saveTasks();
+  renderTasks();
+}
+
+function renderTasks() {
+  const list = document.getElementById('taskList');
+  const hint = document.getElementById('emptyHint');
+
+  if (tasks.length === 0) {
+    list.innerHTML = '';
+    hint.style.display = 'block';
+    return;
+  }
+
+  hint.style.display = 'none';
+  list.innerHTML = tasks.map(t => `
+    <li class="task-item">
+      <span class="task-name${t.id === activeTaskId ? ' active' : ''}" onclick="selectTask(${t.id})">${escHtml(t.name)}</span>
+      <span class="task-count">🍅 ${t.pomodoro}</span>
+      <button class="task-del" onclick="deleteTask(${t.id})">×</button>
+    </li>
+  `).join('');
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function recordPomodoro() {
+  // Increment active task
+  if (activeTaskId) {
+    const task = tasks.find(t => t.id === activeTaskId);
+    if (task) task.pomodoros++;
+    saveTasks();
+    renderTasks();
+  }
+
+  // History
+  const today = new Date().toISOString().split('T')[0];
+  let history;
+  try { history = JSON.parse(localStorage.getItem(STORAGE_HISTORY)) || []; } catch { history = []; }
+
+  const todayEntry = history.find(h => h.date === today);
+  if (todayEntry) {
+    todayEntry.count++;
+  } else {
+    history.push({ date: today, count: 1 });
+  }
+  // Keep last 90 days
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 90);
+  const cutoffStr = cutoff.toISOString().split('T')[0];
+  history = history.filter(h => h.date >= cutoffStr);
+
+  localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+}
+
+// ===== Stats =====
+function updateStats() {
+  let history;
+  try { history = JSON.parse(localStorage.getItem(STORAGE_HISTORY)) || []; } catch { history = []; }
+
+  const today = new Date().toISOString().split('T')[0];
+  const todayEntry = history.find(h => h.date === today);
+  const todayCount = todayEntry ? todayEntry.count : 0;
+
+  // This week (Mon-Sun)
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  const mondayStr = monday.toISOString().split('T')[0];
+  const weekCount = history
+    .filter(h => h.date >= mondayStr)
+    .reduce((sum, h) => sum + h.count, 0);
+
+  const totalCount = history.reduce((sum, h) => sum + h.count, 0);
+
+  // Streak
+  let streak = 0;
+  const check = new Date();
+  while (true) {
+    const d = check.toISOString().split('T')[0];
+    const entry = history.find(h => h.date === d);
+    if (entry && entry.count > 0) {
+      streak++;
+      check.setDate(check.getDate() - 1);
+    } else if (d === today) {
+      // Today may not have one yet, check yesterday
+      check.setDate(check.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+
+  document.getElementById('statToday').textContent = todayCount;
+  document.getElementById('statWeek').textContent = weekCount;
+  document.getElementById('statTotal').textContent = totalCount;
+  document.getElementById('statStreak').textContent = streak;
+
+  // History list (last 7 days)
+  const historyList = document.getElementById('historyList');
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dStr = d.toISOString().split('T')[0];
+    const entry = history.find(h => h.date === dStr);
+    days.push({ date: dStr, count: entry ? entry.count : 0, isToday: dStr === today });
+  }
+  historyList.innerHTML = days.map(d => `
+    <div class="history-row">
+      <span>${d.isToday ? '今天' : d.date.slice(5)}</span>
+      <span>${'🍅'.repeat(Math.min(d.count, 8)) || '-'} ${d.count}</span>
+    </div>
+  `).join('');
+}
+
+// ===== Init =====
+function init() {
+  loadTasks();
+  resetPhase();
+  updateDots();
+  updateStats();
+  requestNotification();
+}
+
+init();
+</script>
+
+</body>
+</html>
